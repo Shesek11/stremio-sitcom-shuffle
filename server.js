@@ -152,7 +152,8 @@ async function getTmdbSeason(tmdbId, season, language = 'en-US') {
 // Placeholder names ("Episode 5" / "פרק 5") that a real title should replace.
 const GENERIC_TITLE = /^(Episode|פרק)\s*\d+$/i;
 
-async function enrichWithTmdb(episodes, tmdbId) {
+// preferHebrew: Israeli shows, where a real Hebrew title/overview beats the English one.
+async function enrichWithTmdb(episodes, tmdbId, preferHebrew = false) {
     const seasons = [...new Set(episodes.map(ep => ep.season))];
     for (const season of seasons) {
         const seasonEps = episodes.filter(e => e.season === season);
@@ -168,15 +169,16 @@ async function enrichWithTmdb(episodes, tmdbId) {
             ep.rating = ep.rating || t.vote_average || null;
         }
 
-        // Hebrew only fills gaps (Israeli shows mostly have no English text), so
-        // English shows keep English. Fetched only for seasons that need it.
-        if (!seasonEps.some(ep => !ep.overview || GENERIC_TITLE.test(ep.title))) continue;
+        // For other shows Hebrew only fills gaps, so they keep their English text.
+        // Fetched only for seasons that need it.
+        if (!preferHebrew && !seasonEps.some(ep => !ep.overview || GENERIC_TITLE.test(ep.title))) continue;
         const heEps = await getTmdbSeason(tmdbId, season, 'he-IL');
         for (const ep of seasonEps) {
             const t = heEps[ep.episode];
             if (!t) continue;
-            if (GENERIC_TITLE.test(ep.title) && t.name && !GENERIC_TITLE.test(t.name)) ep.title = t.name;
-            ep.overview = ep.overview || t.overview || '';
+            const better = preferHebrew && /[א-ת]/.test(t.name);
+            if ((better || GENERIC_TITLE.test(ep.title)) && t.name && !GENERIC_TITLE.test(t.name)) ep.title = t.name;
+            ep.overview = (preferHebrew && t.overview) || ep.overview || t.overview || '';
         }
     }
 }
@@ -283,8 +285,8 @@ async function fetchAndShuffle() {
         const batch = shows.slice(i, i + 5);
         const results = await Promise.all(batch.map(async (show) => {
             const episodes = await getShowEpisodes(show.ids.slug);
-            await enrichWithTmdb(episodes, show.ids?.tmdb);
             const images = imageCache[show.ids.slug] || { poster: null, fanart: null };
+            await enrichWithTmdb(episodes, show.ids?.tmdb, !!images.hebrewTitle);
             episodes.forEach(ep => {
                 ep.showTitle = images.hebrewTitle || show.title;
                 ep.showYear = show.year;

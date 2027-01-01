@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Israeli shows prefer Hebrew episode titles and overviews.** TMDB's Hebrew text used to
+  fill gaps only, so an English title from Trakt ("The Big breakthrough") hid the real
+  Hebrew one. Shows whose original language is not Hebrew are unchanged.
+
 ### Fixed
 
 - **Same few episodes per show kept returning in the first rounds.** Every open drew a
